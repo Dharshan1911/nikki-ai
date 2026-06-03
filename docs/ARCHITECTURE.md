@@ -33,7 +33,9 @@ Nexus AI is a **local-first**, modular autonomous engineering platform. A centra
                                 │
         ┌───────────────────────┼───────────────────────┐
         ▼                       ▼                       ▼
-   PostgreSQL              Redis (bus)            Docker Sandbox
+   PostgreSQL              Redis (bus)      Sandbox Service (HTTP)
+                                                      │
+                                              Docker (isolated)
 ```
 
 ## Folder Structure
@@ -67,7 +69,8 @@ nexus-ai/
 │       ├── pages/                    # Route-level views
 │       ├── hooks/                    # React hooks
 │       └── types/                    # Shared TS types
-└── sandbox/                          # Isolated code execution image
+├── sandbox/                          # Untrusted code runtime image
+└── sandbox-service/                  # Microservice with Docker socket access
 ```
 
 ## Design Principles
@@ -99,7 +102,7 @@ PostgreSQL stores conversations, tasks, approvals, audit events, Pi hosts, secre
 
 - **backend**: Uvicorn, multi-worker in production via gunicorn (optional)
 - **frontend**: Nginx serving static Vite build
-- **sandbox**: On-demand `docker run` for untrusted code
+- **sandbox-service**: On-demand `docker run` for untrusted code (backend calls via HTTP + API key; only this service mounts `docker.sock`)
 - **postgres / redis**: Health-checked dependencies in Compose
 
 ## Extension Points

@@ -39,7 +39,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md), an
 3. **Raspberry Pi** — SSH, deploy, services, sensors
 4. **GitHub Research** — search, compare, maintenance scoring
 5. **Project Builder** — architecture, codegen, deps, docs
-6. **Security** — approvals, audit log, sandbox, secrets vault
+6. **Security** — approvals, audit log, isolated sandbox service, secrets vault
 
 ## Development (without Docker)
 

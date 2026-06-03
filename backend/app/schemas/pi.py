@@ -10,6 +10,7 @@ class PiHostCreate(BaseModel):
     port: int = 22
     username: str = "pi"
     ssh_key_secret_name: str | None = None
+    host_key_fingerprint: str | None = None
     tags: list[str] | None = None
 
 
@@ -19,11 +20,25 @@ class PiHostResponse(BaseModel):
     host: str
     port: int
     username: str
+    host_key_fingerprint: str | None
     tags: list | None
     last_seen_at: datetime | None
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class PiHostFingerprintResponse(BaseModel):
+    host_id: UUID
+    fingerprint: str
+    trusted: bool
+
+
+class PiHostTrustRequest(BaseModel):
+    fingerprint: str = Field(
+        ...,
+        description="SHA256 fingerprint from ssh-keyscan or GET .../fingerprint",
+    )
 
 
 class PiExecRequest(BaseModel):

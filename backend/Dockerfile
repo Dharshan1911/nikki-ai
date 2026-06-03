@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/data/secrets /app/data/audio /app/data/projects
+RUN mkdir -p /app/data/secrets /app/data/audio /app/data/projects /app/data/workspace
 
 ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1

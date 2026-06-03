@@ -50,7 +50,12 @@ class Settings(BaseSettings):
         default=True, alias="REQUIRE_APPROVAL_FOR_DANGEROUS"
     )
     sandbox_enabled: bool = Field(default=True, alias="SANDBOX_ENABLED")
-    sandbox_image: str = Field(default="nexus-sandbox:latest", alias="SANDBOX_IMAGE")
+    sandbox_service_url: str = Field(
+        default="http://sandbox-service:8090", alias="SANDBOX_SERVICE_URL"
+    )
+    sandbox_service_api_key: str = Field(
+        default="change-me-sandbox-key", alias="SANDBOX_SERVICE_API_KEY"
+    )
     audit_log_retention_days: int = Field(default=90, alias="AUDIT_LOG_RETENTION_DAYS")
 
     allowed_command_prefixes: str = Field(
@@ -69,6 +74,9 @@ class Settings(BaseSettings):
 
     data_dir: str = Field(default="/app/data", alias="NEXUS_DATA_DIR")
     projects_dir: str = Field(default="/app/data/projects", alias="NEXUS_PROJECTS_DIR")
+    linux_workspace_dir: str = Field(
+        default="/app/data/workspace", alias="NEXUS_LINUX_WORKSPACE_DIR"
+    )
 
     @property
     def cors_origins_list(self) -> List[str]:

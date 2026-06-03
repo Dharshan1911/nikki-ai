@@ -1,6 +1,6 @@
 import logging
-import tempfile
-from pathlib import Path
+
+import httpx
 
 from app.core.config import settings
 from app.schemas.security import SandboxRunResponse
@@ -9,40 +9,66 @@ logger = logging.getLogger(__name__)
 
 
 class SandboxExecutor:
+    """Delegates code execution to the isolated sandbox-service over HTTP."""
+
     async def run(self, language: str, code: str, timeout: int = 30) -> SandboxRunResponse:
         if not settings.sandbox_enabled:
             return SandboxRunResponse(
-                stdout="Sandbox disabled",
-                stderr="",
+                stdout="",
+                stderr="Sandbox disabled",
                 exit_code=1,
             )
-        ext = {"python": ".py", "javascript": ".js", "bash": ".sh"}.get(language, ".txt")
-        cmd = {
-            "python": ["python", "/workspace/script.py"],
-            "javascript": ["node", "/workspace/script.js"],
-            "bash": ["bash", "/workspace/script.sh"],
-        }.get(language, ["cat", "/workspace/script.txt"])
 
-        with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / f"script{ext}"
-            script.write_text(code)
-            try:
-                import docker
+        if not settings.sandbox_service_url:
+            return SandboxRunResponse(
+                stdout="",
+                stderr="Sandbox service URL is not configured",
+                exit_code=1,
+            )
 
-                client = docker.from_env()
-                container = client.containers.run(
-                    settings.sandbox_image,
-                    command=cmd,
-                    volumes={str(tmp): {"bind": "/workspace", "mode": "ro"}},
-                    network_disabled=True,
-                    mem_limit="256m",
-                    cpu_quota=50000,
-                    remove=True,
-                    detach=False,
-                    timeout=timeout,
+        url = f"{settings.sandbox_service_url.rstrip('/')}/api/v1/run"
+        headers = {"X-Sandbox-API-Key": settings.sandbox_service_api_key or ""}
+
+        try:
+            async with httpx.AsyncClient(timeout=float(timeout) + 10.0) as client:
+                response = await client.post(
+                    url,
+                    json={
+                        "language": language,
+                        "code": code,
+                        "timeout_seconds": timeout,
+                    },
+                    headers=headers,
                 )
-                stdout = container.decode() if isinstance(container, bytes) else str(container)
-                return SandboxRunResponse(stdout=stdout, stderr="", exit_code=0)
-            except Exception as exc:
-                logger.warning("Sandbox execution failed: %s", exc)
-                return SandboxRunResponse(stdout="", stderr=str(exc), exit_code=1)
+            if response.status_code == 401:
+                return SandboxRunResponse(
+                    stdout="",
+                    stderr="Sandbox service authentication failed",
+                    exit_code=1,
+                )
+            if response.status_code >= 400:
+                detail = response.text[:500]
+                return SandboxRunResponse(
+                    stdout="",
+                    stderr=f"Sandbox service error ({response.status_code}): {detail}",
+                    exit_code=1,
+                )
+            data = response.json()
+            return SandboxRunResponse(
+                stdout=data.get("stdout", ""),
+                stderr=data.get("stderr", ""),
+                exit_code=data.get("exit_code", 1),
+            )
+        except httpx.TimeoutException:
+            return SandboxRunResponse(
+                stdout="",
+                stderr="Sandbox service request timed out",
+                exit_code=-1,
+            )
+        except httpx.RequestError as exc:
+            logger.warning("Sandbox service unreachable: %s", exc)
+            return SandboxRunResponse(
+                stdout="",
+                stderr=f"Sandbox service unreachable: {exc}",
+                exit_code=1,
+            )
